@@ -1,0 +1,7 @@
+DapProtocol/bin/
+DapProtocol/obj/
+DapSmokeTest/bin/
+DapSmokeTest/obj/
+DapSmokeCompile/bin/
+DapSmokeCompile/obj/
+.vs/

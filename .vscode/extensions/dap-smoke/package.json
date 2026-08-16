@@ -1,0 +1,107 @@
+{
+  "name": "dap-smoke-local",
+  "displayName": "DAP Smoke Local",
+  "description": "Workspace-local debugger extension for DAP smoke testing.",
+  "version": "0.0.1",
+  "private": true,
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Debuggers"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onDebug",
+    "onDebugDynamicConfigurations:dap-smoke",
+    "onDebugResolve:dap-smoke"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "myscript",
+        "aliases": [
+          "MyScript"
+        ],
+        "filenamePatterns": [
+          "**/Scripts/**/*.txt"
+        ]
+      }
+    ],
+
+    "commands": [
+      {
+        "command": "dapSmoke.buildScript",
+        "title": "DapSmoke Build Script",
+        "icon": "$(check)"
+      }
+    ],
+
+    "menus": {
+      "editor/title": [
+        {
+          "command": "dapSmoke.buildScript",
+          "when": "resourceExtname == .txt",
+          "group": "navigation"
+        }
+      ]
+    },
+
+    "debuggers": [
+      {
+        "type": "dap-smoke",
+        "label": "DAP Smoke Test",
+        "languages": [
+          "myscript"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Script file to debug."
+              },
+
+              "stopOnEntry": {
+                "type": "boolean",
+                "default": false,
+                "description": "Stop at the first executable statement."
+              }
+            }
+          }
+        }
+      }
+    ],
+
+    "breakpoints": [
+      {
+        "language": "myscript"
+      }
+    ],
+
+    "configuration": {
+      "title": "DAP Smoke Test",
+      "properties": {
+        "dapSmoke.compilerPath": {
+          "type": "string",
+          "default": "MyScriptCompiler/bin/Debug/net8.0/MyScriptCompiler.exe",
+          "description": "Script compiler executable path."
+        },        
+        "dapSmoke.adapterPath": {
+          "type": "string",
+          "default": "DapSmokeTest/bin/Debug/net8.0/DapSmokeTest.exe",
+          "description": "DAP adapter executable path."
+        },
+        "dapSmoke.traceMessages": {
+          "type": "boolean",
+          "default": true,
+          "description": "Log DAP messages."
+        }
+      }
+    }
+  }
+}

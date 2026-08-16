@@ -1,0 +1,5 @@
+{
+  "dapSmoke.adapterPath": "DapSmokeTest/bin/Debug/net8.0/DapSmokeTest.exe",
+  "dapSmoke.compilerPath": "DapSmokeCompile/bin/Debug/net8.0/DapSmokeCompile.exe",
+  "dapSmoke.traceMessages": true
+}

@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="DapProtocol/DapProtocol.csproj" />
+  <Project Path="DapSmokeCompile/DapSmokeCompile.csproj" Id="3e4b4c5a-ae2f-4c67-9c22-b0c2c6a09577" />
+  <Project Path="DapSmokeTest/DapSmokeTest.csproj" />
+</Solution>

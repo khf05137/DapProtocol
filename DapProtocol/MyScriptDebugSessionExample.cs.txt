@@ -1,0 +1,309 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using DapProtocol;
+
+// 既存DebugAdapterからDapConnectionへ移行する場合の「利用側」イメージ。
+// MyScript固有型は既存プロジェクトの型へ読み替えてください。
+
+internal sealed class MyScriptDebugSession
+{
+    private const int ThreadId = 1;
+
+    private readonly DapConnection _dap;
+
+    // private ScriptDebugController? _debugger;
+    // private Compilation? _compilation;
+    // private Interpreter? _interpreter;
+    // private DapRequestEventArgs<DapLaunchArguments>? _pendingLaunch;
+
+    public MyScriptDebugSession(DapConnection dap)
+    {
+        _dap = dap ?? throw new ArgumentNullException(nameof(dap));
+
+        _dap.InitializeReceived += OnInitializeAsync;
+        _dap.LaunchReceived += OnLaunchAsync;
+        _dap.SetBreakpointsReceived += OnSetBreakpointsAsync;
+        _dap.SetExceptionBreakpointsReceived += OnSetExceptionBreakpointsAsync;
+        _dap.ConfigurationDoneReceived += OnConfigurationDoneAsync;
+        _dap.ThreadsReceived += OnThreadsAsync;
+        _dap.StackTraceReceived += OnStackTraceAsync;
+        _dap.ScopesReceived += OnScopesAsync;
+        _dap.VariablesReceived += OnVariablesAsync;
+        _dap.EvaluateReceived += OnEvaluateAsync;
+        _dap.ContinueReceived += OnContinueAsync;
+        _dap.NextReceived += OnNextAsync;
+        _dap.StepInReceived += OnStepInAsync;
+        _dap.StepOutReceived += OnStepOutAsync;
+        _dap.PauseReceived += OnPauseAsync;
+        _dap.TerminateReceived += OnTerminateAsync;
+        _dap.DisconnectReceived += OnDisconnectAsync;
+    }
+
+    private async Task OnInitializeAsync(
+        object sender,
+        DapRequestEventArgs<DapInitializeArguments> e)
+    {
+        await e.RespondAsync(
+            new DapCapabilities
+            {
+                SupportsConfigurationDoneRequest = true,
+                SupportsTerminateRequest = true,
+                SupportsEvaluateForHovers = true
+            });
+    }
+
+    private Task OnLaunchAsync(
+        object sender,
+        DapRequestEventArgs<DapLaunchArguments> e)
+    {
+        var program =
+            e.Arguments.GetAdditionalProperty<string>("program");
+
+        var stopOnEntry =
+            e.Arguments.GetAdditionalProperty<bool?>("stopOnEntry")
+            ?? false;
+
+        if (string.IsNullOrWhiteSpace(program))
+        {
+            return e.RespondErrorAsync(
+                "launch.jsonのprogramを指定してください。");
+        }
+
+        // ここでMyScriptのロード・コンパイル・Interpreter生成。
+        //
+        // 現在の実装と同じくlaunch responseをconfigurationDoneまで
+        // 遅延するなら e をフィールドへ保存し、この場では応答しない。
+        //
+        // _pendingLaunch = e;
+        //
+        // breakpoint等のconfigurationを受け付けられる準備ができたら通知。
+        return _dap.SendInitializedEventAsync();
+    }
+
+    private Task OnSetBreakpointsAsync(
+        object sender,
+        DapRequestEventArgs<DapSetBreakpointsArguments> e)
+    {
+        var path = e.Arguments.Source.Path;
+
+        // MyScript側で実行可能行を判定し、ScriptDebugControllerへ設定する。
+        // 以下は例。
+        var requested =
+            e.Arguments.Breakpoints
+            ?? Array.Empty<DapSourceBreakpoint>();
+
+        var response = new DapSetBreakpointsResponseBody
+        {
+            Breakpoints = requested
+                .Select(
+                    item => new DapBreakpoint
+                    {
+                        Verified = true,
+                        Line = item.Line
+                    })
+                .ToArray()
+        };
+
+        return e.RespondAsync(response);
+    }
+
+    private Task OnSetExceptionBreakpointsAsync(
+        object sender,
+        DapRequestEventArgs<DapSetExceptionBreakpointsArguments> e)
+    {
+        // 必要なら設定をMyScript側へ反映。
+        return e.RespondAsync(
+            new DapSetBreakpointsResponseBody
+            {
+                Breakpoints = Array.Empty<DapBreakpoint>()
+            });
+    }
+
+    private async Task OnConfigurationDoneAsync(
+        object sender,
+        DapRequestEventArgs<DapConfigurationDoneArguments> e)
+    {
+        await e.RespondAsync();
+
+        // if (_pendingLaunch is not null)
+        // {
+        //     await _pendingLaunch.RespondAsync();
+        //     _pendingLaunch = null;
+        // }
+
+        // StartExecution();
+    }
+
+    private Task OnThreadsAsync(
+        object sender,
+        DapRequestEventArgs<DapThreadsArguments> e)
+    {
+        return e.RespondAsync(
+            new DapThreadsResponseBody
+            {
+                Threads = new[]
+                {
+                    new DapThread
+                    {
+                        Id = ThreadId,
+                        Name = "MyScript Main Thread"
+                    }
+                }
+            });
+    }
+
+    private Task OnStackTraceAsync(
+        object sender,
+        DapRequestEventArgs<DapStackTraceArguments> e)
+    {
+        // _debugger.Frames から組み立てる。
+        return e.RespondAsync(
+            new DapStackTraceResponseBody
+            {
+                StackFrames = Array.Empty<DapStackFrame>(),
+                TotalFrames = 0
+            });
+    }
+
+    private Task OnScopesAsync(
+        object sender,
+        DapRequestEventArgs<DapScopesArguments> e)
+    {
+        return e.RespondAsync(
+            new DapScopesResponseBody
+            {
+                Scopes = Array.Empty<DapScope>()
+            });
+    }
+
+    private Task OnVariablesAsync(
+        object sender,
+        DapRequestEventArgs<DapVariablesArguments> e)
+    {
+        return e.RespondAsync(
+            new DapVariablesResponseBody
+            {
+                Variables = Array.Empty<DapVariable>()
+            });
+    }
+
+    private Task OnEvaluateAsync(
+        object sender,
+        DapRequestEventArgs<DapEvaluateArguments> e)
+    {
+        return e.RespondAsync(
+            new DapEvaluateResponseBody
+            {
+                Result = string.Empty,
+                VariablesReference = 0
+            });
+    }
+
+    private async Task OnContinueAsync(
+        object sender,
+        DapRequestEventArgs<DapContinueArguments> e)
+    {
+        await e.RespondAsync(
+            new DapContinueResponseBody
+            {
+                AllThreadsContinued = true
+            });
+
+        // continue request自体が実行再開を意味するため、
+        // DAP仕様上 continued eventは必須ではない。
+        // _debugger?.Resume(DebugResumeAction.Continue);
+    }
+
+    private Task OnNextAsync(
+        object sender,
+        DapRequestEventArgs<DapNextArguments> e)
+    {
+        // _debugger?.Resume(DebugResumeAction.StepOver);
+        return e.RespondAsync();
+    }
+
+    private Task OnStepInAsync(
+        object sender,
+        DapRequestEventArgs<DapStepInArguments> e)
+    {
+        // _debugger?.Resume(DebugResumeAction.StepIn);
+        return e.RespondAsync();
+    }
+
+    private Task OnStepOutAsync(
+        object sender,
+        DapRequestEventArgs<DapStepOutArguments> e)
+    {
+        // _debugger?.Resume(DebugResumeAction.StepOut);
+        return e.RespondAsync();
+    }
+
+    private Task OnPauseAsync(
+        object sender,
+        DapRequestEventArgs<DapPauseArguments> e)
+    {
+        // _debugger?.RequestPause();
+        return e.RespondAsync();
+    }
+
+    private async Task OnTerminateAsync(
+        object sender,
+        DapRequestEventArgs<DapTerminateArguments> e)
+    {
+        await e.RespondAsync();
+
+        // _debugger?.Cancel();
+        await _dap.SendTerminatedEventAsync();
+    }
+
+    private Task OnDisconnectAsync(
+        object sender,
+        DapRequestEventArgs<DapDisconnectArguments> e)
+    {
+        // セッション終了処理はMyScript側で実施。
+        return e.RespondAsync();
+    }
+
+    public Task NotifyStoppedAsync(
+        string reason,
+        CancellationToken cancellationToken = default)
+    {
+        DapStoppedReason dapReason;
+
+        switch (reason)
+        {
+            case "entry":
+                dapReason = DapStoppedReason.Entry;
+                break;
+            case "breakpoint":
+                dapReason = DapStoppedReason.Breakpoint;
+                break;
+            case "pause":
+                dapReason = DapStoppedReason.Pause;
+                break;
+            default:
+                dapReason = DapStoppedReason.Step;
+                break;
+        }
+
+        return _dap.SendStoppedEventAsync(
+            dapReason,
+            threadId: ThreadId,
+            allThreadsStopped: true,
+            cancellationToken: cancellationToken);
+    }
+
+    public Task WriteStdoutAsync(
+        string text,
+        CancellationToken cancellationToken = default)
+    {
+        return _dap.SendOutputEventAsync(
+            text,
+            category: DapOutputCategory.Stdout,
+            cancellationToken: cancellationToken);
+    }
+}
